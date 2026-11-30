@@ -14,11 +14,14 @@ app.listen(port, () => {
 });*/
 
 
+import 'dotenv/config';
 import express, { response } from 'express';
 import { configureApp } from './app';
 
 const app = express();
-const port = 3000;
+const parsedPort = Number(process.env.PORT);
+const port: number =
+  Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 3000;
 
 configureApp(app).then(() => {
   app.listen(port, () => {

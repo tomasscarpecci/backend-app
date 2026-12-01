@@ -19,7 +19,7 @@ export default (editorialController: EditorialController) => {
 
 
 /*import { Router } from 'express';
-import EditorialController from './EditorialController.js';
+import EditorialController from './EditorialController';
 
 const router = Router();
 

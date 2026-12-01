@@ -1,5 +1,4 @@
 import { User } from "./User.Entity";
-import { UserService } from "../user/UserService";
 import { EntityManager } from '@mikro-orm/core';
 import { NextFunction, Request, Response } from 'express';
 import { ObjectId } from '@mikro-orm/mongodb';

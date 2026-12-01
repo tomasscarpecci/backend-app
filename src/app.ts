@@ -1,7 +1,7 @@
 /*
 import express, { Application } from 'express';
 import userRoutes from './user/UserRoutes';
-import { initORM } from './shared/db/orm.js'
+import { initORM } from './shared/db/orm'
 import { MikroORM, RequestContext } from '@mikro-orm/core'
 
 export const configureApp = (app: Application): void => {
@@ -33,7 +33,7 @@ export const configureApp = (app: Application): void => {
 */
 
 import express, { Application } from 'express';
-import UserController from './user/UserController.js';
+import UserController from './user/UserController';
 import userRoutes from './user/UserRoutes';
 import NewscategoryRoutes from './user/NewscategoryRoutes';
 import NewscategoryController from './user/NewscategoryController';

@@ -19,7 +19,7 @@ export default (newController: NewController) => {
 
 
 /*import { Router } from 'express';
-import NewController from './NewController.js';
+import NewController from './NewController';
 
 const router = Router();
 

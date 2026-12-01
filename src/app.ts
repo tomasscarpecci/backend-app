@@ -33,6 +33,7 @@ export const configureApp = (app: Application): void => {
 */
 
 import express, { Application } from 'express';
+import cors from 'cors';
 import UserController from './user/UserController';
 import userRoutes from './user/UserRoutes';
 import NewscategoryRoutes from './user/NewscategoryRoutes';
@@ -45,6 +46,14 @@ import { initORM } from './shared/db/orm';
 import { MikroORM, RequestContext } from '@mikro-orm/core';
 
 export const configureApp = async (app: Application): Promise<void> => {
+  // Middleware CORS leyendo el origen permitido desde .env y habilitando preflight OPTIONS
+  const corsOptions: cors.CorsOptions = {
+    origin: process.env.CORS_ORIGIN || false,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+  };
+  app.use(cors(corsOptions));
+  app.options('*', cors(corsOptions));
+
   // Middleware para parsear el body de las requests como JSON
   app.use(express.json());
 
@@ -67,12 +76,8 @@ export const configureApp = async (app: Application): Promise<void> => {
 
 
   // Configuración de rutas
-  app.get('/', (req, res) => {
-    res.send('Hello World!');
-  });
-
-  app.get('/example', (req, res) => {
-    res.send('Hello example!');
+  app.get('/health', (_req, res) => {
+    res.status(200).json({ status: 'ok' });
   });
 
   const newCategoryController = new NewscategoryController(orm.em);
@@ -85,7 +90,10 @@ export const configureApp = async (app: Application): Promise<void> => {
   app.use('/news', newRoutes(newController));
   app.use('/editorial', editorialRoutes(editorialController));
 
-
+  // Middleware 404 para rutas inexistentes
+  app.use((_req, res) => {
+    res.status(404).json({ message: 'Resource not found' });
+  });
 };
 
 

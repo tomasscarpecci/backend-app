@@ -22,12 +22,19 @@ export default class UserController {
   //Middleware para sanetizar las entradas
 
   public sanitizeUserInput = (req: Request, res: Response, next:NextFunction): void => {
+    req.body = req.body ?? {};
     req.body.sanitizedInput = { 
       Nombre: req.body.Nombre, 
       Apellido: req.body.Apellido, 
       Mail: req.body.Mail, 
-      Clave: req.body.Clave
+      Clave: req.body.Clave,
+      newscategories: req.body.newscategories,
       }
+    Object.keys(req.body.sanitizedInput).forEach((key) => {
+      if (req.body.sanitizedInput[key] === undefined) {
+        delete req.body.sanitizedInput[key];
+      }
+    });
       next()
   };
 
@@ -57,7 +64,7 @@ export default class UserController {
   public createUser = async (req: Request, res: Response): Promise<void> => {
   try {
     console.log("Request Body:", req.body);
-    const { newscategories, ...userData } = req.body;
+    const { newscategories, ...userData } = req.body.sanitizedInput;
     const user = this.em.create(User, userData);
     if (Array.isArray(newscategories) && newscategories.length > 0) {
       const categoryIds = newscategories.map((id: any) => new ObjectId(id));

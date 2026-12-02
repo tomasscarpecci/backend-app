@@ -29,11 +29,13 @@ export default class NewController {
   try {
     const { id } = req.params;
     if (!ObjectId.isValid(id)) {
-     res.status(400).json({ message: 'Invalid ID format' });
+      res.status(400).json({ message: 'Invalid ID format' });
+      return;
     }
     const noti = await this.em.findOne(New, { _id: new ObjectId(id) }, { populate: ['category', 'editorial'] });
     if (!noti) {
-     res.status(404).json({ message: 'New not found' });
+      res.status(404).json({ message: 'New not found' });
+      return;
     }
     res.status(200).json({ message: 'Found New', data: noti });
   } catch (error: any) {

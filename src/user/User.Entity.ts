@@ -13,7 +13,7 @@ export class User extends BaseEntity {
   @Property({ nullable: false })
   Mail!: string;
 
-  @Property({ nullable: false })
+  @Property({ nullable: false, hidden: true })
   Clave!: string;
   
   @ManyToMany (() => Newcategory, (newcategory) => newcategory.users, {owner: true,})

@@ -1,49 +1,19 @@
-/*
-import express, { Application } from 'express';
-import userRoutes from './user/UserRoutes';
-import { initORM } from './shared/db/orm'
-import { MikroORM, RequestContext } from '@mikro-orm/core'
-
-export const configureApp = (app: Application): void => {
-  // Middleware para parsear el body de las requests como JSON
-  app.use(express.json());
-  // Middleware para parsear el body de las requests con URL encoding
-  app.use(express.urlencoded({ extended: true }));
-  
-  const orm = await MikroORM.init(initORM);
-
-
-  //luego de los middlewares base
-  app.use((req, res, next) => {
-    RequestContext.create(orm.em, next)
-  })
-  //antes de las rutas y middlewares de negocio
-
-  // Configuración de rutas
-  app.get('/', (req, res) => {
-    res.send('Hello World!');
-  });
-
-  app.get('/example', (req, res) => {
-    res.send('Hello example!');
-  });
-
-  app.use('/users', userRoutes);
-};
-*/
-
 import express, { Application } from 'express';
 import cors from 'cors';
-import UserController from './user/UserController';
-import userRoutes from './user/UserRoutes';
-import NewscategoryRoutes from './user/NewscategoryRoutes';
-import NewscategoryController from './user/NewscategoryController';
-import newRoutes from './user/NewRoutes';
-import NewController from './user/NewController';
-import editorialRoutes from './user/EditorialRoutes';
-import EditorialController from './user/EditorialController';
-import { initORM } from './shared/db/orm';
 import { MikroORM, RequestContext } from '@mikro-orm/core';
+import { initORM } from './shared/db/orm';
+import { CategoryService } from './modules/categories/category.service';
+import { CategoryController } from './modules/categories/category.controller';
+import categoryRoutes from './modules/categories/category.routes';
+import { EditorialService } from './modules/editorials/editorial.service';
+import { EditorialController } from './modules/editorials/editorial.controller';
+import editorialRoutes from './modules/editorials/editorial.routes';
+import { NewService } from './modules/news/new.service';
+import { NewController } from './modules/news/new.controller';
+import newRoutes from './modules/news/new.routes';
+import { UserService } from './modules/users/user.service';
+import { UserController } from './modules/users/user.controller';
+import userRoutes from './modules/users/user.routes';
 
 export const configureApp = async (app: Application): Promise<void> => {
   // Middleware CORS leyendo el origen permitido desde .env y habilitando preflight OPTIONS
@@ -61,32 +31,36 @@ export const configureApp = async (app: Application): Promise<void> => {
   app.use(express.urlencoded({ extended: true }));
 
   // Inicializar MikroORM
-  const orm = await MikroORM.init(initORM)
+  const orm = await MikroORM.init(initORM);
   console.log('MikroORM initialized successfully');
 
   // Middleware de RequestContext
-  app.use((req, res, next) => {
-  try {
-    RequestContext.create(orm.em, next);
-  } catch (error) {
-    console.error('Error creating RequestContext:', error);
-    res.status(500).send({ message: 'Internal Server Error' });
-  }
+  app.use((_req, res, next) => {
+    try {
+      RequestContext.create(orm.em, next);
+    } catch (error) {
+      console.error('Error creating RequestContext:', error);
+      res.status(500).send({ message: 'Internal Server Error' });
+    }
   });
-
 
   // Configuración de rutas
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
 
-  const newCategoryController = new NewscategoryController(orm.em);
-  const newController = new NewController(orm.em);
-  const editorialController = new EditorialController(orm.em);
-  const userController = new UserController(orm.em)
+  const categoryService = new CategoryService(orm.em);
+  const editorialService = new EditorialService(orm.em);
+  const newService = new NewService(orm.em);
+  const userService = new UserService(orm.em);
+
+  const categoryController = new CategoryController(categoryService);
+  const editorialController = new EditorialController(editorialService);
+  const newController = new NewController(newService);
+  const userController = new UserController(userService);
 
   app.use('/users', userRoutes(userController));
-  app.use('/news/category', NewscategoryRoutes(newCategoryController));
+  app.use('/news/category', categoryRoutes(categoryController));
   app.use('/news', newRoutes(newController));
   app.use('/editorial', editorialRoutes(editorialController));
 
@@ -95,10 +69,3 @@ export const configureApp = async (app: Application): Promise<void> => {
     res.status(404).json({ message: 'Resource not found' });
   });
 };
-
-
-/*app.use((req, res, next) => {
-    RequestContext.create(orm.em, next);
-  });
-  
-  */

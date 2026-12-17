@@ -7,8 +7,8 @@ const clientUrl: string =
   process.env.MONGO_URI?.trim() || 'mongodb://127.0.0.1:27017';
 
 export const initORM: Options = defineConfig({
-  entities: ['dist/**/*.Entity.js'], // Entidades compiladas
-  entitiesTs: ['src/**/*.Entity.ts'], // Entidades TypeScript
+  entities: ['dist/modules/**/*.entity.js'], // Entidades compiladas
+  entitiesTs: ['src/modules/**/*.entity.ts'], // Entidades TypeScript
   dbName, // Nombre de la base de datos
   clientUrl, // URL de conexión a MongoDB
   debug: true, // Habilitar el modo debug

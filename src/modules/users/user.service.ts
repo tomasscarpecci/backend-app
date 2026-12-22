@@ -1,11 +1,9 @@
 import { EntityManager } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
+import { AppError } from '../../shared/errors/AppError';
 import { User } from './user.entity';
+import { CreateUserInput } from './user.schema';
 import { Newcategory } from '../categories/category.entity';
-
-export type UserServiceResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; message: string };
 
 export class UserService {
   constructor(private em: EntityManager) {}
@@ -16,27 +14,33 @@ export class UserService {
 
   public async findById(id: string): Promise<User> {
     const objectId = new ObjectId(id);
-    return this.em.findOneOrFail(User, { _id: objectId }, { populate: ['newscategories'] });
+    const user = await this.em.findOne(User, { _id: objectId }, { populate: ['newscategories'] });
+
+    if (!user) {
+      throw AppError.notFound('User not found');
+    }
+
+    return user;
   }
 
-  public async create(input: Record<string, any>): Promise<UserServiceResult<User>> {
+  public async create(input: CreateUserInput): Promise<User> {
     const { newscategories, ...userData } = input;
     const user = this.em.create(User, userData as any);
 
     if (Array.isArray(newscategories) && newscategories.length > 0) {
-      const categoryIds = newscategories.map((id: any) => new ObjectId(id));
+      const categoryIds = newscategories.map((id) => new ObjectId(id));
       const categories = await this.em.find(Newcategory, { _id: { $in: categoryIds } });
       if (categories.length !== newscategories.length) {
-        return { ok: false, message: 'One or more categories not found' };
+        throw AppError.notFound('One or more categories not found');
       }
       user.newscategories.set(categories);
     }
 
     await this.em.persistAndFlush(user);
-    return { ok: true, data: user };
+    return user;
   }
 
-  public async delete(id: string): Promise<boolean> {
+  public async delete(id: string): Promise<void> {
     const objectId = new ObjectId(id);
     const user = await this.em.findOne(
       User,
@@ -45,7 +49,7 @@ export class UserService {
     );
 
     if (!user) {
-      return false;
+      throw AppError.notFound('User not found');
     }
 
     for (const category of user.newscategories) {
@@ -59,6 +63,5 @@ export class UserService {
     }
 
     await this.em.removeAndFlush(user);
-    return true;
   }
 }

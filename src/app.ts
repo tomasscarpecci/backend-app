@@ -2,6 +2,8 @@ import express, { Application } from 'express';
 import cors from 'cors';
 import { MikroORM, RequestContext } from '@mikro-orm/core';
 import { initORM } from './shared/db/orm';
+import { AppError } from './shared/errors/AppError';
+import { errorHandler } from './shared/middlewares/errorHandler';
 import { CategoryService } from './modules/categories/category.service';
 import { CategoryController } from './modules/categories/category.controller';
 import categoryRoutes from './modules/categories/category.routes';
@@ -35,16 +37,15 @@ export const configureApp = async (app: Application): Promise<void> => {
   console.log('MikroORM initialized successfully');
 
   // Middleware de RequestContext
-  app.use((_req, res, next) => {
+  app.use((_req, _res, next) => {
     try {
       RequestContext.create(orm.em, next);
     } catch (error) {
-      console.error('Error creating RequestContext:', error);
-      res.status(500).send({ message: 'Internal Server Error' });
+      next(error);
     }
   });
 
-  // Configuración de rutas
+  // Healthcheck preservado en raíz
   app.get('/health', (_req, res) => {
     res.status(200).json({ status: 'ok' });
   });
@@ -59,13 +60,16 @@ export const configureApp = async (app: Application): Promise<void> => {
   const newController = new NewController(newService);
   const userController = new UserController(userService);
 
-  app.use('/users', userRoutes(userController));
-  app.use('/news/category', categoryRoutes(categoryController));
-  app.use('/news', newRoutes(newController));
-  app.use('/editorial', editorialRoutes(editorialController));
+  app.use('/api/categories', categoryRoutes(categoryController));
+  app.use('/api/editorials', editorialRoutes(editorialController));
+  app.use('/api/news', newRoutes(newController));
+  app.use('/api/users', userRoutes(userController));
 
   // Middleware 404 para rutas inexistentes
-  app.use((_req, res) => {
-    res.status(404).json({ message: 'Resource not found' });
+  app.use((_req, _res, next) => {
+    next(AppError.notFound('Resource not found'));
   });
+
+  // Middleware global de manejo de errores
+  app.use(errorHandler);
 };

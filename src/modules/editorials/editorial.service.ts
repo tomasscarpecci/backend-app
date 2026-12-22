@@ -1,11 +1,9 @@
 import { EntityManager } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
+import { AppError } from '../../shared/errors/AppError';
 import { Editorial } from './editorial.entity';
+import { CreateEditorialInput, UpdateEditorialInput } from './editorial.schema';
 import { New } from '../news/new.entity';
-
-export type EditorialServiceResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; message: string };
 
 export class EditorialService {
   constructor(private em: EntityManager) {}
@@ -14,34 +12,44 @@ export class EditorialService {
     return this.em.find(Editorial, {}, { populate: ['news'] });
   }
 
-  public async findById(id: string): Promise<Editorial | null> {
+  public async findById(id: string): Promise<Editorial> {
     const objectId = new ObjectId(id);
-    return this.em.findOne(Editorial, { _id: objectId }, { populate: ['news'] });
+    const editorial = await this.em.findOne(Editorial, { _id: objectId }, { populate: ['news'] });
+
+    if (!editorial) {
+      throw AppError.notFound('Editorial not found');
+    }
+
+    return editorial;
   }
 
-  public async create(input: Record<string, any>): Promise<EditorialServiceResult<Editorial>> {
+  public async create(input: CreateEditorialInput): Promise<Editorial> {
     const { news, ...editorialData } = input;
+
+    const existing = await this.em.findOne(Editorial, {
+      nombreFantasia: editorialData.nombreFantasia,
+    });
+    if (existing) {
+      throw AppError.conflict(
+        `Editorial with nombreFantasia "${editorialData.nombreFantasia}" already exists`
+      );
+    }
+
     const editorial = this.em.create(Editorial, editorialData as any);
 
     if (news && Array.isArray(news)) {
-      const newsResult = await this.resolveNewsByIds(news);
-      if (!newsResult.ok) {
-        return newsResult;
-      }
-      for (const existingNew of newsResult.data) {
+      const newsEntities = await this.resolveNewsByIds(news);
+      for (const existingNew of newsEntities) {
         existingNew.editorial = editorial;
         editorial.news.add(existingNew);
       }
     }
 
     await this.em.persistAndFlush(editorial);
-    return { ok: true, data: editorial };
+    return editorial;
   }
 
-  public async update(
-    id: string,
-    input: Record<string, any>
-  ): Promise<EditorialServiceResult<Editorial>> {
+  public async update(id: string, input: UpdateEditorialInput): Promise<Editorial> {
     const objectId = new ObjectId(id);
     const editorial = await this.em.findOne(
       Editorial,
@@ -50,28 +58,38 @@ export class EditorialService {
     );
 
     if (!editorial) {
-      return { ok: false, message: 'Editorial not found' };
+      throw AppError.notFound('Editorial not found');
     }
 
     const { news, ...updateData } = input;
+
+    if (updateData.nombreFantasia !== undefined) {
+      const existing = await this.em.findOne(Editorial, {
+        nombreFantasia: updateData.nombreFantasia,
+        _id: { $ne: objectId },
+      });
+      if (existing) {
+        throw AppError.conflict(
+          `Editorial with nombreFantasia "${updateData.nombreFantasia}" already exists`
+        );
+      }
+    }
+
     this.em.assign(editorial, updateData);
 
     if (news && Array.isArray(news)) {
-      const newsResult = await this.resolveNewsByIds(news);
-      if (!newsResult.ok) {
-        return newsResult;
-      }
-      for (const existingNew of newsResult.data) {
+      const newsEntities = await this.resolveNewsByIds(news);
+      for (const existingNew of newsEntities) {
         existingNew.editorial = editorial;
       }
-      editorial.news.set(newsResult.data);
+      editorial.news.set(newsEntities);
     }
 
     await this.em.flush();
-    return { ok: true, data: editorial };
+    return editorial;
   }
 
-  public async delete(id: string): Promise<boolean> {
+  public async delete(id: string): Promise<void> {
     const objectId = new ObjectId(id);
     const editorial = await this.em.findOne(
       Editorial,
@@ -80,25 +98,24 @@ export class EditorialService {
     );
 
     if (!editorial) {
-      return false;
+      throw AppError.notFound('Editorial not found');
     }
 
     editorial.news.removeAll();
     await this.em.flush();
     await this.em.removeAndFlush(editorial);
-    return true;
   }
 
-  private async resolveNewsByIds(ids: string[]): Promise<EditorialServiceResult<New[]>> {
+  private async resolveNewsByIds(ids: string[]): Promise<New[]> {
     const validNews: New[] = [];
     for (const newsId of ids) {
       const newsObjectId = new ObjectId(newsId);
       const existingNew = await this.em.findOne(New, { _id: newsObjectId });
       if (!existingNew) {
-        return { ok: false, message: `News with ID ${newsId} not found` };
+        throw AppError.notFound(`News with ID ${newsId} not found`);
       }
       validNews.push(existingNew);
     }
-    return { ok: true, data: validNews };
+    return validNews;
   }
 }

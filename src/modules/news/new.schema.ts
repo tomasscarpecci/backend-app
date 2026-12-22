@@ -1,0 +1,20 @@
+import { z } from 'zod';
+import { objectIdSchema } from '../../shared/validation/objectId.schema';
+
+export const createNewSchema = z.object({
+  titulo: z.string().trim().min(1, 'titulo is required'),
+  contenido: z.string().trim().min(1, 'contenido is required'),
+  fechaPublicacion: z.string().trim().min(1, 'fechaPublicacion is required'),
+  fechaCreacion: z.string().trim().min(1, 'fechaCreacion is required'),
+  category: objectIdSchema.optional(),
+  editorial: objectIdSchema.optional(),
+});
+
+export const updateNewSchema = createNewSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided',
+  });
+
+export type CreateNewInput = z.infer<typeof createNewSchema>;
+export type UpdateNewInput = z.infer<typeof updateNewSchema>;

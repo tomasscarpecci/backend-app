@@ -1,4 +1,4 @@
-const { describe, it, before, after } = require('node:test');
+﻿const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 
@@ -91,6 +91,7 @@ describe('US-10 API validation, error handling, and REST contract', () => {
         capturedUserCreateInput = input;
         return { id: VALID_OBJECT_ID, ...input };
       },
+      update: async (id, input) => ({ id, ...input }),
       delete: async () => {
         throw AppError.notFound('User not found');
       },
@@ -266,7 +267,7 @@ describe('US-10 API validation, error handling, and REST contract', () => {
     });
   });
 
-  it('standardizes collection GET, DELETE, PUT /api/users/:id (501), and unhandled 500', async () => {
+  it('standardizes collection GET, DELETE, PUT /api/users/:id (200), and unhandled 500', async () => {
     const listRes = await fetch(`${baseUrl}/api/categories`);
     const listBody = await listRes.json();
     assert.equal(listRes.status, 200);
@@ -286,8 +287,11 @@ describe('US-10 API validation, error handling, and REST contract', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ Nombre: 'Otro' }),
     });
-    assert.equal(putUserRes.status, 501);
-    assert.deepEqual(await putUserRes.json(), { message: 'Not implemented' });
+    assert.equal(putUserRes.status, 200);
+    assert.deepEqual(await putUserRes.json(), {
+      message: 'User updated successfully',
+      data: { id: VALID_OBJECT_ID, Nombre: 'Otro' },
+    });
 
     const errorRes = await fetch(`${baseUrl}/api/editorials/${VALID_OBJECT_ID}`, {
       method: 'PUT',

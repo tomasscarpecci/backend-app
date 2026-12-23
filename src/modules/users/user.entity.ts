@@ -1,4 +1,4 @@
-import { Entity, Property, ManyToMany, Collection } from '@mikro-orm/core';
+﻿import { Entity, Property, ManyToMany, Collection } from '@mikro-orm/core';
 import { BaseEntity } from '../../shared/db/BaseEntity';
 import { Newcategory } from '../categories/category.entity';
 
@@ -10,7 +10,7 @@ export class User extends BaseEntity {
   @Property({ nullable: false })
   Apellido!: string;
 
-  @Property({ nullable: false })
+  @Property({ nullable: false, unique: true })
   Mail!: string;
 
   @Property({ nullable: false, hidden: true })

@@ -1,4 +1,4 @@
-import { Entity, OneToMany, Cascade, Property, Collection } from '@mikro-orm/core';
+﻿import { Entity, OneToMany, Cascade, Property, Collection } from '@mikro-orm/core';
 import { BaseEntity } from '../../shared/db/BaseEntity';
 import { New } from '../news/new.entity';
 
@@ -14,8 +14,7 @@ export class Editorial extends BaseEntity {
   razonSocial!: string;
 
   @OneToMany(() => New, (news) => news.editorial, {
-    orphanRemoval: true,
-    cascade: [Cascade.REMOVE],
+    cascade: [Cascade.PERSIST, Cascade.MERGE],
   })
   news = new Collection<New>(this);
 }

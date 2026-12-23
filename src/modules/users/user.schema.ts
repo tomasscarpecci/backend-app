@@ -1,4 +1,4 @@
-import { z } from 'zod';
+﻿import { z } from 'zod';
 import { objectIdSchema } from '../../shared/validation/objectId.schema';
 
 export const createUserSchema = z.object({
@@ -9,4 +9,11 @@ export const createUserSchema = z.object({
   newscategories: z.array(objectIdSchema).optional(),
 });
 
+export const updateUserSchema = createUserSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided',
+  });
+
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;

@@ -1,4 +1,4 @@
-import { EntityManager, EntityName } from '@mikro-orm/core';
+﻿import { EntityManager, EntityName } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
 import { Newcategory } from './category.entity';
@@ -103,7 +103,12 @@ export class CategoryService {
       throw AppError.notFound('Category not found');
     }
 
-    newCategory.news.removeAll();
+    if (newCategory.news.length > 0) {
+      throw AppError.conflict(
+        'Cannot delete category with associated news'
+      );
+    }
+
     newCategory.users.removeAll();
     await this.em.flush();
     await this.em.removeAndFlush(newCategory);

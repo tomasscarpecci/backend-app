@@ -1,4 +1,4 @@
-import { EntityManager } from '@mikro-orm/core';
+﻿import { EntityManager } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
 import { Editorial } from './editorial.entity';
@@ -101,8 +101,12 @@ export class EditorialService {
       throw AppError.notFound('Editorial not found');
     }
 
-    editorial.news.removeAll();
-    await this.em.flush();
+    if (editorial.news.length > 0) {
+      throw AppError.conflict(
+        'Cannot delete editorial with associated news'
+      );
+    }
+
     await this.em.removeAndFlush(editorial);
   }
 

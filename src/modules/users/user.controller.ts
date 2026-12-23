@@ -1,5 +1,4 @@
-import { Request, Response } from 'express';
-import { AppError } from '../../shared/errors/AppError';
+﻿import { Request, Response } from 'express';
 import { UserService } from './user.service';
 
 export class UserController {
@@ -20,8 +19,9 @@ export class UserController {
     res.status(201).json({ message: 'User created', data: user });
   };
 
-  public updateUser = async (_req: Request, _res: Response): Promise<void> => {
-    throw AppError.notImplemented('Not implemented');
+  public updateUser = async (req: Request, res: Response): Promise<void> => {
+    const user = await this.userService.update(req.params.id, req.body);
+    res.status(200).json({ message: 'User updated successfully', data: user });
   };
 
   public deleteUser = async (req: Request, res: Response): Promise<void> => {

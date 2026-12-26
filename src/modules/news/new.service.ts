@@ -1,4 +1,4 @@
-﻿import { EntityManager } from '@mikro-orm/core';
+import { EntityManager } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
 import { New } from './new.entity';
@@ -6,6 +6,7 @@ import { CreateNewInput, UpdateNewInput } from './new.schema';
 import { Newcategory } from '../categories/category.entity';
 import { Editorial } from '../editorials/editorial.entity';
 import { Tag } from '../tags/tag.entity';
+import { ReadingList } from '../reading-lists/readingList.entity';
 
 export class NewService {
   constructor(private em: EntityManager) {}
@@ -87,6 +88,16 @@ export class NewService {
       throw AppError.notFound('New not found');
     }
 
+    const readingLists = await this.em.find(
+      ReadingList,
+      { news: objectId },
+      { populate: ['news'] }
+    );
+    for (const readingList of readingLists) {
+      readingList.news.remove(noti);
+      this.em.persist(readingList);
+    }
+
     if (noti.category) {
       noti.category.news.remove(noti);
     }
@@ -95,7 +106,9 @@ export class NewService {
     }
     noti.tags.removeAll();
 
-    await this.em.flush();
+    // Un único flush procesa los UPDATE antes del DELETE.
+    // En MongoDB standalone esto reduce el riesgo de referencias huérfanas,
+    // pero no garantiza atomicidad multidocumento.
     await this.em.removeAndFlush(noti);
   }
 

@@ -1,9 +1,10 @@
-﻿import { EntityManager } from '@mikro-orm/core';
+import { EntityManager } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
 import { User } from './user.entity';
 import { CreateUserInput, UpdateUserInput } from './user.schema';
 import { Newcategory } from '../categories/category.entity';
+import { ReadingList } from '../reading-lists/readingList.entity';
 
 export class UserService {
   constructor(private em: EntityManager) {}
@@ -81,6 +82,13 @@ export class UserService {
 
     if (!user) {
       throw AppError.notFound('User not found');
+    }
+
+    const associatedReadingListsCount = await this.em.count(ReadingList, {
+      user: objectId,
+    });
+    if (associatedReadingListsCount > 0) {
+      throw AppError.conflict('Cannot delete user with associated reading lists');
     }
 
     for (const category of user.newscategories) {

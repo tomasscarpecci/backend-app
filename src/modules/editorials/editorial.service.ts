@@ -1,15 +1,27 @@
-﻿import { EntityManager } from '@mikro-orm/core';
+﻿import { EntityManager, FilterQuery } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
+import { escapeRegex } from '../../shared/utils/regex';
 import { Editorial } from './editorial.entity';
-import { CreateEditorialInput, UpdateEditorialInput } from './editorial.schema';
+import {
+  CreateEditorialInput,
+  EditorialQueryInput,
+  UpdateEditorialInput,
+} from './editorial.schema';
 import { New } from '../news/new.entity';
 
 export class EditorialService {
   constructor(private em: EntityManager) {}
 
-  public async findAll(): Promise<Editorial[]> {
-    return this.em.find(Editorial, {}, { populate: ['news'] });
+  public async findAll(filters?: EditorialQueryInput): Promise<Editorial[]> {
+    const where: FilterQuery<Editorial> = {};
+
+    if (filters?.search) {
+      const searchRegex = new RegExp(escapeRegex(filters.search), 'i');
+      where.$or = [{ nombreFantasia: searchRegex }, { razonSocial: searchRegex }];
+    }
+
+    return this.em.find(Editorial, where, { populate: ['news'] });
   }
 
   public async findById(id: string): Promise<Editorial> {

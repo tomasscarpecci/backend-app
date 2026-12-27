@@ -16,3 +16,12 @@ export const updateEditorialSchema = createEditorialSchema
 
 export type CreateEditorialInput = z.infer<typeof createEditorialSchema>;
 export type UpdateEditorialInput = z.infer<typeof updateEditorialSchema>;
+
+export const editorialQuerySchema = z.object({
+  search: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().min(1, 'search must be a non-empty string').optional()
+  ),
+});
+
+export type EditorialQueryInput = z.infer<typeof editorialQuerySchema>;

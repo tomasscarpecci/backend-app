@@ -1,11 +1,13 @@
 import { Request, Response } from 'express';
+import { EditorialQueryInput } from './editorial.schema';
 import { EditorialService } from './editorial.service';
 
 export class EditorialController {
   constructor(private editorialService: EditorialService) {}
 
-  public getAll = async (_req: Request, res: Response): Promise<void> => {
-    const editorials = await this.editorialService.findAll();
+  public getAll = async (req: Request, res: Response): Promise<void> => {
+    const filters = req.query as unknown as EditorialQueryInput;
+    const editorials = await this.editorialService.findAll(filters);
     res.status(200).json({ message: 'Found all editorials', data: editorials });
   };
 

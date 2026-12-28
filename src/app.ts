@@ -25,8 +25,9 @@ import readingListRoutes from './modules/reading-lists/readingList.routes';
 
 export const configureApp = async (app: Application): Promise<void> => {
   // Middleware CORS leyendo el origen permitido desde .env y habilitando preflight OPTIONS
+  const corsOrigin = process.env.CORS_ORIGIN?.trim() || 'http://localhost:4200';
   const corsOptions: cors.CorsOptions = {
-    origin: process.env.CORS_ORIGIN || false,
+    origin: corsOrigin,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
   };
   app.use(cors(corsOptions));

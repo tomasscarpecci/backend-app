@@ -1,20 +1,61 @@
 ﻿import { z } from 'zod';
 import { objectIdSchema } from '../../shared/validation/objectId.schema';
 
+const emptyStringToUndefined = (value: unknown): unknown =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+const isHttpUrl = (value: string): boolean => {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
+const optionalResumenSchema = z.preprocess(
+  emptyStringToUndefined,
+  z.string().trim().max(400, 'resumen must be at most 400 characters').optional()
+);
+
+const optionalImagenUrlSchema = z.preprocess(
+  emptyStringToUndefined,
+  z
+    .string()
+    .trim()
+    .refine(isHttpUrl, { message: 'imagenUrl must be a valid http or https URL' })
+    .optional()
+);
+
 export const createNewSchema = z.object({
-  titulo: z.string().trim().min(1, 'titulo is required'),
+  titulo: z
+    .string()
+    .trim()
+    .min(1, 'titulo is required')
+    .max(200, 'titulo must be at most 200 characters'),
   contenido: z.string().trim().min(1, 'contenido is required'),
-  resumen: z.string().trim().optional(),
-  imagenUrl: z.string().trim().url('imagenUrl must be a valid URL').optional(),
+  resumen: optionalResumenSchema,
+  imagenUrl: optionalImagenUrlSchema,
   fechaPublicacion: z.coerce.date({
     errorMap: () => ({ message: 'fechaPublicacion must be a valid date' }),
   }),
-  fechaCreacion: z.coerce.date({
-    errorMap: () => ({ message: 'fechaCreacion must be a valid date' }),
-  }),
+  fechaCreacion: z.coerce
+    .date({
+      errorMap: () => ({ message: 'fechaCreacion must be a valid date' }),
+    })
+    .optional(),
   category: objectIdSchema.optional(),
   editorial: objectIdSchema.optional(),
   tags: z.array(objectIdSchema).optional(),
+  newTags: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, 'tag name cannot be empty')
+        .max(50, 'tag name must be at most 50 characters')
+    )
+    .optional(),
 });
 
 export const updateNewSchema = createNewSchema
@@ -27,7 +68,7 @@ export type CreateNewInput = z.infer<typeof createNewSchema>;
 export type UpdateNewInput = z.infer<typeof updateNewSchema>;
 
 const optionalSearchSchema = z.preprocess(
-  (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+  emptyStringToUndefined,
   z.string().trim().min(1, 'search must be a non-empty string').optional()
 );
 

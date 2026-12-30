@@ -1,4 +1,4 @@
-import { EntityManager, FilterQuery } from '@mikro-orm/core';
+﻿import { EntityManager, FilterQuery } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
 import { escapeRegex } from '../../shared/utils/regex';
@@ -242,16 +242,19 @@ export class NewService {
   }
 
   public async create(input: CreateNewInput): Promise<New> {
-    const { category, editorial, tags, ...newData } = input;
+    const { category, editorial, tags, newTags, ...newData } = input;
 
     const existing = await this.em.findOne(New, { titulo: newData.titulo });
     if (existing) {
       throw AppError.conflict(`News with titulo "${newData.titulo}" already exists`);
     }
 
-    const newNoti = this.em.create(New, newData as any);
+    const newNoti = this.em.create(New, {
+      ...newData,
+      fechaCreacion: newData.fechaCreacion ?? new Date(),
+    } as any);
 
-    await this.applyRelations(newNoti, category, editorial, tags);
+    await this.applyRelations(newNoti, category, editorial, tags, newTags);
 
     await this.em.persistAndFlush(newNoti);
     return newNoti;
@@ -268,7 +271,7 @@ export class NewService {
       throw AppError.notFound('New not found');
     }
 
-    const { category, editorial, tags, ...updateData } = input;
+    const { category, editorial, tags, newTags, ...updateData } = input;
 
     if (updateData.titulo !== undefined) {
       const existing = await this.em.findOne(New, {
@@ -282,7 +285,7 @@ export class NewService {
 
     this.em.assign(noti, updateData);
 
-    await this.applyRelations(noti, category, editorial, tags);
+    await this.applyRelations(noti, category, editorial, tags, newTags);
 
     await this.em.flush();
     return noti;
@@ -328,7 +331,8 @@ export class NewService {
     noti: New,
     category: string | null | undefined,
     editorial: string | null | undefined,
-    tags: string[] | undefined
+    tags: string[] | undefined,
+    newTags: string[] | undefined
   ): Promise<void> {
     if (category) {
       const categoryObjectId = new ObjectId(category);
@@ -348,19 +352,60 @@ export class NewService {
       noti.editorial = editorialEntity;
     }
 
-    if (tags !== undefined) {
-      const uniqueTagIds = [...new Set(tags)];
-      const tagObjectIds = uniqueTagIds.map((tagId) => new ObjectId(tagId));
-      const tagEntities =
-        tagObjectIds.length > 0
-          ? await this.em.find(Tag, { _id: { $in: tagObjectIds } })
-          : [];
+    if (tags !== undefined || (newTags !== undefined && newTags.length > 0)) {
+      const mergedTags: Tag[] = [];
+      const seenTagKeys = new Set<string>();
 
-      if (tagEntities.length !== uniqueTagIds.length) {
-        throw AppError.notFound('One or more tags not found');
+      const addUniqueTag = (tagEntity: Tag): void => {
+        const key = getEntityId(tagEntity) ?? tagEntity.name.toLowerCase();
+        if (!seenTagKeys.has(key)) {
+          seenTagKeys.add(key);
+          mergedTags.push(tagEntity);
+        }
+      };
+
+      if (tags !== undefined) {
+        const uniqueTagIds = [...new Set(tags)];
+        const tagObjectIds = uniqueTagIds.map((tagId) => new ObjectId(tagId));
+        const tagEntities =
+          tagObjectIds.length > 0
+            ? await this.em.find(Tag, { _id: { $in: tagObjectIds } })
+            : [];
+
+        if (tagEntities.length !== uniqueTagIds.length) {
+          throw AppError.notFound('One or more tags not found');
+        }
+
+        for (const tagEntity of tagEntities) {
+          addUniqueTag(tagEntity);
+        }
+      } else {
+        for (const existingTag of noti.tags.getItems()) {
+          addUniqueTag(existingTag);
+        }
       }
 
-      noti.tags.set(tagEntities);
+      if (newTags && newTags.length > 0) {
+        const seenNamesLower = new Set<string>();
+        for (const rawName of newTags) {
+          const cleanName = rawName.trim();
+          const lower = cleanName.toLowerCase();
+          if (!cleanName || seenNamesLower.has(lower)) {
+            continue;
+          }
+          seenNamesLower.add(lower);
+
+          const nameRegex = new RegExp(`^${escapeRegex(cleanName)}$`, 'i');
+          let tagEntity = await this.em.findOne(Tag, { name: nameRegex });
+          if (!tagEntity) {
+            tagEntity = this.em.create(Tag, { name: cleanName } as any);
+            this.em.persist(tagEntity);
+          }
+          addUniqueTag(tagEntity);
+        }
+      }
+
+      noti.tags.set(mergedTags);
     }
   }
 }

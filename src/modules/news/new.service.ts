@@ -1,7 +1,7 @@
 ﻿import { EntityManager, FilterQuery } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
-import { escapeRegex } from '../../shared/utils/regex';
+import { buildAccentInsensitiveRegex, escapeRegex } from '../../shared/utils/regex';
 import { isValidObjectId } from '../../shared/validation/objectId.schema';
 import { New } from './new.entity';
 import { CreateNewInput, NewsQueryInput, UpdateNewInput } from './new.schema';
@@ -175,10 +175,12 @@ export class NewService {
             : Number.POSITIVE_INFINITY;
         const recencyScore = Number.isFinite(diffMs) ? 2 / (1 + diffMs / MS_PER_DAY / 7) : 0;
 
+        const hasThematicMatch = sharedTags > 0 || sharedKeywords > 0 || sameCategory;
         const score = sharedTags * 4 + sharedKeywords * 3 + (sameCategory ? 3 : 0) + recencyScore;
 
-        return { item: candidate, score, diffMs };
+        return { item: candidate, score, diffMs, hasThematicMatch };
       })
+      .filter((entry) => entry.hasThematicMatch)
       .sort((a, b) => b.score - a.score || a.diffMs - b.diffMs);
 
     return scored.slice(0, limit).map((entry) => entry.item);
@@ -210,7 +212,7 @@ export class NewService {
     }
 
     if (filters.search) {
-      const searchRegex = new RegExp(escapeRegex(filters.search), 'i');
+      const searchRegex = buildAccentInsensitiveRegex(filters.search);;
       conditions.push({
         $or: [{ titulo: searchRegex }, { resumen: searchRegex }, { contenido: searchRegex }],
       });

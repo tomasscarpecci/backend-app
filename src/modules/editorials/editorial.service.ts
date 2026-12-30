@@ -1,7 +1,7 @@
 ﻿import { EntityManager, FilterQuery } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
-import { escapeRegex } from '../../shared/utils/regex';
+import { buildAccentInsensitiveRegex } from '../../shared/utils/regex';
 import { Editorial } from './editorial.entity';
 import {
   CreateEditorialInput,
@@ -17,7 +17,7 @@ export class EditorialService {
     const where: FilterQuery<Editorial> = {};
 
     if (filters?.search) {
-      const searchRegex = new RegExp(escapeRegex(filters.search), 'i');
+      const searchRegex = buildAccentInsensitiveRegex(filters.search);
       where.$or = [{ nombreFantasia: searchRegex }, { razonSocial: searchRegex }];
     }
 

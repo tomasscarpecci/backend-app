@@ -515,6 +515,10 @@ describe('US-17 news filters, editorial search, detail populate, and related new
     assert.equal(capturedWhere.$or[0].nombreFantasia.test('diario norte (s.a.)'), true);
     assert.equal(capturedWhere.$or[1].razonSocial.test('EDITORIAL NORTE (S.A.)'), true);
     assert.equal(capturedWhere.$or[1].razonSocial.test('EDITORIAL NORTE SxA'), false);
+      await service.findAll({ search: 'Cronica' });
+    assert.equal(capturedWhere.$or[0].nombreFantasia.test('Crónica'), true);
+      await service.findAll({ search: 'Crónica' });
+    assert.equal(capturedWhere.$or[0].nombreFantasia.test('Cronica'), true);
   });
 
   it('keeps full populate and consistent 400/404 on detail endpoints', async () => {
@@ -667,6 +671,11 @@ describe('US-17 news filters, editorial search, detail populate, and related new
     assert.deepEqual(candidateOptions, { populate: ['category', 'editorial', 'tags'] });
     assert.deepEqual(
       result.map((item) => item._id.toHexString()),
+      [NEWS_ID_2, NEWS_ID_3, NEWS_ID_4]
+    );
+        const unfilteredLimitResult = await service.findRelated(NEWS_ID_BASE, 10);
+    assert.deepEqual(
+      unfilteredLimitResult.map((item) => item._id.toHexString()),
       [NEWS_ID_2, NEWS_ID_3, NEWS_ID_4]
     );
 

@@ -1,6 +1,7 @@
 import { EntityManager } from '@mikro-orm/core';
 import { ObjectId } from '@mikro-orm/mongodb';
 import { AppError } from '../../shared/errors/AppError';
+import { escapeRegex } from '../../shared/utils/regex';
 import { Tag } from './tag.entity';
 import { CreateTagInput, UpdateTagInput } from './tag.schema';
 
@@ -23,7 +24,8 @@ export class TagService {
   }
 
   public async create(input: CreateTagInput): Promise<Tag> {
-    const existing = await this.em.findOne(Tag, { name: input.name });
+    const nameRegex = new RegExp(`^${escapeRegex(input.name)}$`, 'i');
+    const existing = await this.em.findOne(Tag, { name: nameRegex });
     if (existing) {
       throw AppError.conflict(`Tag with name "${input.name}" already exists`);
     }
@@ -42,8 +44,9 @@ export class TagService {
     }
 
     if (input.name !== undefined) {
+      const nameRegex = new RegExp(`^${escapeRegex(input.name)}$`, 'i');
       const existing = await this.em.findOne(Tag, {
-        name: input.name,
+        name: nameRegex,
         _id: { $ne: objectId },
       });
       if (existing) {

@@ -682,3 +682,166 @@ describe('US-17 news filters, editorial search, detail populate, and related new
     );
   });
 });
+describe('US-19 agile news publishing validations and quick tags', () => {
+  const { createNewSchema } = require('../dist/modules/news/new.schema');
+  const { TagService } = require('../dist/modules/tags/tag.service');
+  const { Tag } = require('../dist/modules/tags/tag.entity');
+  const { New } = require('../dist/modules/news/new.entity');
+  const { Newcategory } = require('../dist/modules/categories/category.entity');
+  const { Editorial } = require('../dist/modules/editorials/editorial.entity');
+
+  it('validates imagenUrl protocol, lengths, empty optional strings, and optional fechaCreacion', () => {
+    const valid = createNewSchema.safeParse({
+      titulo: '  Nota de prueba  ',
+      contenido: 'Cuerpo completo',
+      resumen: '   ',
+      imagenUrl: '   ',
+      fechaPublicacion: '2026-12-29',
+      category: CATEGORY_ID_1,
+      editorial: EDITORIAL_ID_1,
+      newTags: ['Dólar', 'Economía'],
+    });
+
+    assert.equal(valid.success, true);
+    assert.equal(valid.data.titulo, 'Nota de prueba');
+    assert.equal(valid.data.resumen, undefined);
+    assert.equal(valid.data.imagenUrl, undefined);
+    assert.equal(valid.data.fechaCreacion, undefined);
+    assert.deepEqual(valid.data.newTags, ['Dólar', 'Economía']);
+
+    const badProtocol = createNewSchema.safeParse({
+      titulo: 'Nota',
+      contenido: 'Texto',
+      imagenUrl: 'ftp://example.com/foto.jpg',
+      fechaPublicacion: '2026-12-29',
+    });
+    assert.equal(badProtocol.success, false);
+
+    const longTitle = createNewSchema.safeParse({
+      titulo: 'a'.repeat(201),
+      contenido: 'Texto',
+      fechaPublicacion: '2026-12-29',
+    });
+    assert.equal(longTitle.success, false);
+
+    const longResumen = createNewSchema.safeParse({
+      titulo: 'Nota',
+      contenido: 'Texto',
+      resumen: 'b'.repeat(401),
+      fechaPublicacion: '2026-12-29',
+    });
+    assert.equal(longResumen.success, false);
+  });
+
+  it('enforces case-insensitive uniqueness when creating or updating tags', async () => {
+    let createWhere = null;
+    let updateWhere = null;
+
+    const tagService = new TagService({
+      findOne: async (_entity, where) => {
+        if (where && where.name instanceof RegExp && !where._id) {
+          createWhere = where;
+          return { _id: new ObjectId(TAG_ID_1), name: 'Economía' };
+        }
+        if (where && where._id && !where.name) {
+          return { _id: new ObjectId(TAG_ID_1), name: 'Actual' };
+        }
+        if (where && where.name instanceof RegExp && where._id) {
+          updateWhere = where;
+          return { _id: new ObjectId(TAG_ID_2), name: 'Economía' };
+        }
+        return null;
+      },
+    });
+
+    await assert.rejects(
+      () => tagService.create({ name: 'economía' }),
+      (err) => err instanceof AppError && err.statusCode === 409
+    );
+    assert.ok(createWhere.name instanceof RegExp);
+    assert.equal(createWhere.name.flags.includes('i'), true);
+
+    await assert.rejects(
+      () => tagService.update(TAG_ID_1, { name: 'ECONOMÍA' }),
+      (err) => err instanceof AppError && err.statusCode === 409
+    );
+    assert.ok(updateWhere.name instanceof RegExp);
+    assert.equal(updateWhere._id.$ne.toHexString(), TAG_ID_1);
+  });
+
+  it('creates news with default fechaCreacion and deduplicates/finds-or-creates newTags', async () => {
+    const persistedTags = [];
+    let flushedNews = null;
+
+    const emStub = {
+      findOne: async (entity, where) => {
+        if (entity === New) {
+          return null;
+        }
+        if (entity === Newcategory) {
+          return { _id: new ObjectId(CATEGORY_ID_1), name: 'Economía' };
+        }
+        if (entity === Editorial) {
+          return { _id: new ObjectId(EDITORIAL_ID_1), nombreFantasia: 'Diario Norte' };
+        }
+        if (entity === Tag && where && where.name instanceof RegExp) {
+          if (where.name.test('Economía')) {
+            return { _id: new ObjectId(TAG_ID_1), name: 'Economía' };
+          }
+          return null;
+        }
+        return null;
+      },
+      find: async (entity) => {
+        if (entity === Tag) {
+          return [{ _id: new ObjectId(TAG_ID_1), name: 'Economía' }];
+        }
+        return [];
+      },
+      create: (entity, data) => {
+        if (entity === Tag) {
+          return { _id: new ObjectId(TAG_ID_2), ...data };
+        }
+        const assignedTags = [];
+        return {
+          _id: new ObjectId(NEWS_ID_1),
+          ...data,
+          tags: {
+            set(items) {
+              assignedTags.splice(0, assignedTags.length, ...items);
+            },
+            getItems() {
+              return assignedTags;
+            },
+          },
+        };
+      },
+      persist: (entity) => {
+        persistedTags.push(entity);
+      },
+      persistAndFlush: async (entity) => {
+        flushedNews = entity;
+      },
+    };
+
+    const newService = new NewService(emStub);
+    const created = await newService.create({
+      titulo: 'Publicación ágil',
+      contenido: 'Contenido completo',
+      fechaPublicacion: new Date('2026-12-29'),
+      category: CATEGORY_ID_1,
+      editorial: EDITORIAL_ID_1,
+      tags: [TAG_ID_1],
+      newTags: ['economía', 'Dólar', 'dólar'],
+    });
+
+    assert.equal(flushedNews, created);
+    assert.ok(created.fechaCreacion instanceof Date);
+    assert.equal(persistedTags.length, 1);
+    assert.equal(persistedTags[0].name, 'Dólar');
+    assert.deepEqual(
+      created.tags.getItems().map((t) => t.name),
+      ['Economía', 'Dólar']
+    );
+  });
+});
